@@ -48,41 +48,41 @@ const unitById=id=>allUnits().find(u=>u.id===id);
 const unitDone=id=>!!st.tour[id];
 function setUnit(id,v){if(v)st.tour[id]=true;else delete st.tour[id];save()}
 
-// Planning : on range les unités non faites, dans l'ordre (tour 1 d'abord), sans travail le dimanche
+// Planning : on range les unités non faites, dans l'ordre (tour 1 d'abord), sans travail le dimanche.
+// Phase 1 : revêtement cutané, fini la veille du partiel de dermato. Phase 2 : uro-néphro, fini la veille du partiel.
 const budgetOf=k=>parse(k).getDay()===0?0:AY.workMin;
-function simPlan(from,queue,f){
-  const days=[];let qi=0,doneAt=false;
-  for(let k=from,g=0;g<400;k=shiftDay(k,1),g++){
+const dayBefore=k=>shiftDay(k,-1);
+function simPlan(from,queue,f,end){
+  const days=[];let qi=0;
+  for(let k=from,g=0;k<=end&&g<400;k=shiftDay(k,1),g++){
     const full=budgetOf(k);
-    if(!full){days.push({d:k,tasks:[]});if(k>=AY.last)break;continue}
-    let rem=k>=AY.deadline?full:Math.round(full*f/5)*5;
+    if(!full){days.push({d:k,tasks:[]});continue}
+    let rem=k>=end?full:Math.round(full*f/5)*5;
     const ids=[];
     while(qi<queue.length&&queue[qi].m<=rem+15){ids.push(queue[qi].id);rem-=queue[qi].m;qi++}
     days.push({d:k,tasks:ids});
-    if(k===AY.deadline)doneAt=qi>=queue.length;
-    if(k>=AY.deadline&&qi>=queue.length)break;
-    if(k>=AY.last)break;
   }
-  return {days,left:queue.length-qi,doneAt};
+  return {days,left:queue.length-qi,doneAt:qi>=queue.length};
 }
-function planFor(from,queue){
-  let r=simPlan(from,queue,1);
+function planPhase(from,queue,end){
+  let r=simPlan(from,queue,1,end);
   if(r.doneAt){
-    // on étale le travail pour finir le jour de la date de fin, pas avant
+    // on étale le travail pour finir la veille de l'examen, pas avant
     let lo=0,hi=1;
-    for(let i=0;i<30;i++){const mid=(lo+hi)/2;if(simPlan(from,queue,mid).doneAt)hi=mid;else lo=mid}
-    r=simPlan(from,queue,hi);
+    for(let i=0;i<30;i++){const mid=(lo+hi)/2;if(simPlan(from,queue,mid,end).doneAt)hi=mid;else lo=mid}
+    r=simPlan(from,queue,hi,end);
   }
   return r;
 }
 const planFrom=()=>{const t=todayKey();return t<AY.start?AY.start:t>AY.last?AY.last:t};
 function makePlan(){
-  const from=planFrom(),queue=allUnits().filter(u=>!unitDone(u.id));
+  const from=planFrom(),all=allUnits().filter(u=>!unitDone(u.id));
   const past=((st.aplan&&st.aplan.days)||[]).filter(d=>d.d<from);
-  const r=planFor(from,queue);
-  st.aplan={v:1,days:[...past,...r.days],left:r.left};save();
+  const p1=planPhase(from,all.filter(u=>CHAP[u.c].s==='derm'),dayBefore(AY.examDerm));
+  const p2=planPhase(shiftDay(dayBefore(AY.examDerm),1),all.filter(u=>CHAP[u.c].s!=='derm'),dayBefore(AY.examUro));
+  st.aplan={v:2,days:[...past,...p1.days,...p2.days],left:p1.left+p2.left};save();
 }
-function ensurePlan(){if(!st.aplan||st.aplan.v!==1)makePlan()}
+function ensurePlan(){if(!st.aplan||st.aplan.v!==2)makePlan()}
 const planDay=k=>(st.aplan.days.find(d=>d.d===k)||{tasks:[]});
 const lateTasks=()=>{const t=todayKey();return st.aplan.days.filter(d=>d.d<t).flatMap(d=>d.tasks).filter(id=>!unitDone(id))};
 const remainingMin=()=>allUnits().filter(u=>!unitDone(u.id)).reduce((a,u)=>a+u.m,0);
@@ -104,11 +104,12 @@ function renderPlanBody(){
   ensurePlan();
   const tk=todayKey(),days=st.aplan.days,lastD=days[days.length-1].d;
   if(!psel)psel=tk<AY.start?AY.start:tk>lastD?lastD:tk;
-  const rem=remainingMin(),lw=lastWorkDay(),late=lateTasks();
-  const ok=lw&&lw<=AY.deadline;
+  const rem=remainingMin(),late=lateTasks();
+  const lastOf=sub=>{let l=null;st.aplan.days.forEach(d=>d.tasks.forEach(id=>{const u=unitById(id);if(u&&!unitDone(id)&&(sub==='derm'?CHAP[u.c].s==='derm':CHAP[u.c].s!=='derm'))l=d.d}));return l};
+  const ld=lastOf('derm'),lu=lastOf('uro'),lim=dayBefore(AY.examDerm),limU=dayBefore(AY.examUro);
+  const line=(lbl,l,lim,exam)=>l?`<span><b>${lbl}</b> : fini le ${fLong.format(parse(l))}${l<=lim?` · avant le partiel du ${fLong.format(parse(exam))} ✓`:` · en retard de ${Math.round((parse(l)-parse(lim))/864e5)} jour(s) sur le partiel`}</span>`:`<span><b>${lbl}</b> : fini</span>`;
   const info=rem===0?`<div class="pinfo good"><b>Tout est fait !</b><span>Les 3 tours sont terminés.</span></div>`:
-    `<div class="pinfo${ok?' good':' warn'}"><b>${lw?`Fin prévue le ${fLong.format(parse(lw))}`:'Planning à refaire'}</b>
-      <span>${fmtMin(rem)} de travail restant.${lw&&lw<AY.deadline?` Tu finis avant le ${fLong.format(parse(AY.deadline))}.`:''}${ok?'':` Il manque du temps : la fin dépasse le ${fLong.format(parse(AY.deadline))}.`}</span></div>`;
+    `<div class="pinfo${(ld&&ld>lim)||(lu&&lu>limU)?' warn':' good'}"><b>${fmtMin(rem)} de travail restant</b>${line('Revêtement cutané',ld,lim,AY.examDerm)}${line('Urologie-néphrologie',lu,limU,AY.examUro)}</div>`;
   const strip=days.map(d=>d.d);
   let h=`${info}<div class="days" id="pdays">${strip.map(k=>{const d=planDay(k),all=d.tasks.length,n=d.tasks.filter(unitDone).length,dt=parse(k),sun=dt.getDay()===0;
     return `<button class="dy${k===psel?' on':''}${k===tk?' today':''}${sun?' off':''}${all&&n===all?' done':n?' part':''}" data-pday="${k}">${fWd.format(dt).replace('.','')}<b>${dt.getDate()}</b><i></i></button>`}).join('')}</div>`;
