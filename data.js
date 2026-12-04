@@ -309,7 +309,7 @@ const CARDS = {
 
 // Planning : 3 tours de chaque chapitre (lecture + flashcards, QCM pour le revêtement cutané)
 const AY = {
-  start: '2026-12-04',      // aujourd'hui
+  start: '2026-12-05',      // début du planning : demain
   examDerm: '2026-12-17',   // partiel de revêtement cutané : tout le dermato fini la veille
   examUro: '2027-01-04',    // partiel d'uro-néphro : tout fini la veille
   last: '2026-12-31',       // dernier jour affiché

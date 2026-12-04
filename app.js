@@ -77,12 +77,13 @@ function planPhase(from,queue,end){
 const planFrom=()=>{const t=todayKey();return t<AY.start?AY.start:t>AY.last?AY.last:t};
 function makePlan(){
   const from=planFrom(),all=allUnits().filter(u=>!unitDone(u.id));
-  const past=((st.aplan&&st.aplan.days)||[]).filter(d=>d.d<from);
+  // les jours passés ne gardent que les tâches faites ; le reste est replanifié
+  const past=((st.aplan&&st.aplan.days)||[]).filter(d=>d.d<from).map(d=>({...d,tasks:d.tasks.filter(unitDone)}));
   const p1=planPhase(from,all.filter(u=>CHAP[u.c].s==='derm'),dayBefore(AY.examDerm));
   const p2=planPhase(shiftDay(dayBefore(AY.examDerm),1),all.filter(u=>CHAP[u.c].s!=='derm'),dayBefore(AY.examUro));
-  st.aplan={v:2,days:[...past,...p1.days,...p2.days],left:p1.left+p2.left};save();
+  st.aplan={v:3,days:[...past,...p1.days,...p2.days],left:p1.left+p2.left};save();
 }
-function ensurePlan(){if(!st.aplan||st.aplan.v!==2)makePlan()}
+function ensurePlan(){if(!st.aplan||st.aplan.v!==3)makePlan()}
 const planDay=k=>(st.aplan.days.find(d=>d.d===k)||{tasks:[]});
 const lateTasks=()=>{const t=todayKey();return st.aplan.days.filter(d=>d.d<t).flatMap(d=>d.tasks).filter(id=>!unitDone(id))};
 const remainingMin=()=>allUnits().filter(u=>!unitDone(u.id)).reduce((a,u)=>a+u.m,0);
