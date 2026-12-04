@@ -143,30 +143,29 @@ const GIC={
  crown:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg>'};
 function gstreak(){const d=today();let n=0;const any=k=>gd[k]&&KINDS.some(x=>gd[k][x]);if(!any(keyOf(d)))d.setDate(d.getDate()-1);while(any(keyOf(d))){n++;d.setDate(d.getDate()-1)}return n}
 function renderTrainBody(){
-  const t=today(),tk=keyOf(t),ROW=96,H=7*ROW+20;
+  const t=today(),tk=keyOf(t),ROW=84,H=7*ROW+20;
   const days=[...Array(7)].map((_,i)=>{const d=new Date(gweek);d.setDate(d.getDate()+i);return d});
   const isCur=keyOf(gweek)===keyOf(monday(t));
-  const XS={m:30,r:70}, XC=89;
-  let path='',h='',crowns=0,cnt={m:0,r:0};
+  const XS={m:44,r:62}, XC=80;
+  let h='',crowns=0,cnt={m:0,r:0};
+  // de lundi (haut) à dimanche (bas) : muscu, révisions et couronne alignées sur une même ligne
   days.forEach((d,i)=>{
-    const k=keyOf(d),fut=d>t,y0=H-20-(i+1)*ROW,on=KINDS.filter(x=>ghas(k,x)),full=ghas(k,'m')&&ghas(k,'r');
+    const k=keyOf(d),fut=d>t,y=20+i*ROW+ROW/2-22,on=KINDS.filter(x=>ghas(k,x)),full=ghas(k,'m')&&ghas(k,'r');
     on.forEach(x=>cnt[x]++);if(full)crowns++;
-    const Y={m:y0+62,r:y0+40},YC=y0+50;
-    KINDS.forEach(x=>{path+=(path?' L ':'M ')+XS[x]+' '+Y[x]});path+=` L ${XC} ${YC}`;
     const next=k===tk?KINDS.find(x=>!ghas(k,x)):null;
-    KINDS.forEach(x=>h+=`<button class="gn${ghas(k,x)?' on':''}${x===next?' next':''}" style="--k:var(--${{m:'muscu',r:'revi'}[x]});left:${XS[x]}%;top:${Y[x]}px" ${fut?'disabled':''} data-gn="${k}|${x}" aria-label="${{m:'Muscu',r:'Révisions'}[x]} ${fDay.format(d)}">${GIC[x]}</button>`);
-    h+=`<span class="gcrown${full?' on':''}" style="left:${XC}%;top:${YC}px">${GIC.crown}</span>`;
-    h+=`<span class="gdl${k===tk?' t':''}${fut?' fut':''}" style="left:9%;top:${y0+38}px">${cap(fWd.format(d).replace('.',''))}<b>${d.getDate()}</b></span>`;
+    KINDS.forEach(x=>h+=`<button class="gn${ghas(k,x)?' on':''}${x===next?' next':''}" style="--k:var(--${{m:'muscu',r:'revi'}[x]});left:${XS[x]}%;top:${y}px" ${fut?'disabled':''} data-gn="${k}|${x}" aria-label="${{m:'Muscu',r:'Révisions'}[x]} ${fDay.format(d)}">${GIC[x]}</button>`);
+    h+=`<span class="gcrown${full?' on':''}" style="left:${XC}%;top:${y}px">${GIC.crown}</span>`;
+    h+=`<span class="gdl${k===tk?' t':''}${fut?' fut':''}" style="left:9%;top:${y-6}px">${cap(fWd.format(d).replace('.',''))}<b>${d.getDate()}</b></span>`;
   });
   const end=new Date(gweek);end.setDate(end.getDate()+6);
   const fmt=new Intl.DateTimeFormat('fr-FR',{day:'numeric',month:'short'});
   return `<div class="month"><div><h2 style="text-transform:none">${isCur?'Cette semaine':'Semaine du '+fmt.format(gweek)}</h2><div class="sub">${fmt.format(gweek)} → ${fmt.format(end)} · ${crowns} couronne${crowns>1?'s':''}</div></div>
     <div class="nav"><button data-gw="-1" aria-label="Semaine précédente"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 3 5 8l5 5"/></svg></button>
      <button data-gw="1" ${isCur?'disabled':''} aria-label="Semaine suivante"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 3 5 5-5 5"/></svg></button></div></div>
-   <div class="gpath"><div class="gstage" style="height:${H}px"><svg class="gtrail" viewBox="0 0 100 ${H}" preserveAspectRatio="none"><path d="${path}" stroke="var(--trail)" stroke-width="3" stroke-dasharray="5 6" fill="none" vector-effect="non-scaling-stroke"/></svg>${h}</div></div>
+   <div class="gpath"><div class="gstage" style="height:${H}px">${h}</div></div>
    <div class="legend"><span><em style="background:var(--muscu)"></em>Muscu</span><span><em style="background:var(--revi)"></em>Révisions</span></div>
    <div class="stats"><div class="stat"><b style="color:var(--muscu)">${cnt.m}</b><span>muscu</span></div><div class="stat"><b style="color:var(--revi)">${cnt.r}</b><span>révisions</span></div><div class="stat"><b>${gstreak()}</b><span>jours d'affilée</span></div></div>
-   <p class="hint">Touche une étape pour la cocher, même pour un jour passé.<br>Muscu + révisions = une couronne.</p>`;
+   <p class="hint">Touche une étape pour la cocher, même pour un jour passé.<br>Muscu + révisions = la couronne s'active.</p>`;
 }
 function renderGrindTab(){
   const t=today();
